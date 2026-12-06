@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { count, eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { verifySessionToken } from '../lib/auth-tokens.ts';
-import { db } from '../db/index.ts';
+import { db, withDbRetry } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 
 export type UserRole = 'admin' | 'seller';
@@ -169,11 +169,13 @@ export const requireAuth = async (
       return;
     }
     try {
-      const rows = await db
-        .select()
-        .from(users)
-        .where(eq(users.uid, sessionPayload.uid))
-        .limit(1);
+      const rows = await withDbRetry(() =>
+        db
+          .select()
+          .from(users)
+          .where(eq(users.uid, sessionPayload.uid))
+          .limit(1)
+      );
       if (rows.length === 0) {
         res.status(401).json({ error: 'Unauthorized: Account not found' });
         return;
@@ -228,11 +230,13 @@ export const requireAuth = async (
   }
 
   try {
-    const user = await syncUserFromIdentity(
-      decoded.uid,
-      email,
-      decoded.name || email.split('@')[0],
-      Boolean(decoded.email_verified)
+    const user = await withDbRetry(() =>
+      syncUserFromIdentity(
+        decoded.uid,
+        email,
+        decoded.name || email.split('@')[0],
+        Boolean(decoded.email_verified)
+      )
     );
     if (!user.isActive) {
       res.status(403).json({ error: 'Account has been deactivated by an administrator' });

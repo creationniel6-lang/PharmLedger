@@ -16,7 +16,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { db } from './src/db/index.ts';
+import { db, warmUpDatabase, withDbRetry } from './src/db/index.ts';
 import {
   inventoryMovements,
   medications,
@@ -168,11 +168,13 @@ async function startServer() {
         return;
       }
 
-      const rows = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, email))
-        .limit(1);
+      const rows = await withDbRetry(() =>
+        db
+          .select()
+          .from(users)
+          .where(eq(users.email, email))
+          .limit(1)
+      );
 
       const userRow = rows[0];
       if (!userRow || !userRow.passwordHash) {
@@ -1634,6 +1636,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`PharmLedger server listening on port ${PORT}`);
+    void warmUpDatabase();
   });
 }
 

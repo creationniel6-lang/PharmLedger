@@ -88,7 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let forceRefresh = options.initialForceRefresh ?? false;
         let lastError = 'Authentication failed.';
 
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
           const idToken = await fbUser.getIdToken(forceRefresh);
           tokenRef.current = idToken;
           authModeRef.current = 'firebase';
@@ -121,8 +121,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             continue;
           }
 
-          if (res.status === 503 && attempt < 2) {
-            await sleep(1200);
+          if (res.status === 503 && attempt < 4) {
+            await sleep(1000 * (attempt + 1));
             continue;
           }
 
