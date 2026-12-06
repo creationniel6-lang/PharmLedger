@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
@@ -20,6 +21,7 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshVerificationStatus: () => Promise<boolean>;
   logout: () => Promise<void>;
@@ -303,11 +305,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (cleanName.length < 2 || cleanName.length > 80) {
         throw new Error('Full name must be between 2 and 80 characters.');
       }
-      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        throw new Error('Please provide a valid email address.');
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+        throw new Error('Please provide a valid email address (e.g. name@domain.com).');
       }
       if (password.length < 8 || password.length > 128) {
         throw new Error('Password must be between 8 and 128 characters.');
+      }
+      if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        throw new Error(
+          'Password must include at least 1 uppercase letter, 1 lowercase letter, and 1 number.'
+        );
       }
 
       manualAuthInProgressRef.current = true;
@@ -340,6 +347,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [syncFirebaseUserWithServer]
   );
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address (e.g. name@domain.com).');
+    }
+
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/user-not-found') {
+        // Avoid user enumeration; caller displays generic reset confirmation message
+        return;
+      }
+      throw new Error(mapFirebaseAuthError(err, 'Unable to send password reset email.'));
+    }
+  }, []);
 
   const resendVerificationEmail = useCallback(async () => {
     const currentFbUser = auth.currentUser;
@@ -404,6 +429,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         loginWithEmail,
         signUpWithEmail,
+        requestPasswordReset,
         resendVerificationEmail,
         refreshVerificationStatus,
         logout,
