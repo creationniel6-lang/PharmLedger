@@ -1,0 +1,6 @@
+{
+  "name": "PharmLedger",
+  "description": "Pharmacy inventory management system tracking stock levels, expiration dates, reorder alerts, role-based access control, and monthly printable activity reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
