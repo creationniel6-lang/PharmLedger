@@ -34,7 +34,7 @@ function mapFirebaseAuthError(err: unknown, fallback: string): string {
   const code = (err as { code?: string })?.code;
   switch (code) {
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Please sign in instead.';
+      return 'An account with this email already exists. Please sign in or use Continue with Google.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/weak-password':
@@ -42,7 +42,9 @@ function mapFirebaseAuthError(err: unknown, fallback: string): string {
     case 'auth/too-many-requests':
       return 'Too many requests. Please wait a minute and try again.';
     case 'auth/operation-not-allowed':
-      return 'Email/password sign-in is not enabled for this workspace.';
+      return 'Email/Password sign-up is not enabled yet in Firebase Console. Enable Email/Password under Authentication → Sign-in method, or sign in with Google.';
+    case 'auth/unauthorized-continue-uri':
+      return 'Email confirmation redirect domain is not authorized. Please try again.';
     case 'auth/user-disabled':
       return 'This account has been disabled.';
     case 'auth/invalid-credential':
@@ -313,11 +315,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
 
-        // Send verification email right after account creation
+        // Send verification email right after account creation (use default Firebase action URL)
         try {
-          await sendEmailVerification(cred.user, {
-            url: window.location.origin,
-          });
+          await sendEmailVerification(cred.user);
         } catch (emailErr) {
           console.warn('Initial verification email failed:', emailErr);
         }
@@ -357,9 +357,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      await sendEmailVerification(currentFbUser, {
-        url: window.location.origin,
-      });
+      await sendEmailVerification(currentFbUser);
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code === 'auth/too-many-requests') {
