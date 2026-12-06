@@ -190,13 +190,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
                           </div>
                           <div className="text-xs text-slate-500 truncate">{member.email}</div>
                         </div>
-                        <span
-                          className={`text-xs font-medium shrink-0 ${
-                            member.isActive ? 'text-emerald-700' : 'text-red-600'
-                          }`}
-                        >
-                          {member.isActive ? 'Active' : 'Suspended'}
-                        </span>
+                        <div className="text-right shrink-0">
+                          <span
+                            className={`text-xs font-medium block ${
+                              member.isActive ? 'text-emerald-700' : 'text-red-600'
+                            }`}
+                          >
+                            {member.isActive ? 'Active' : 'Suspended'}
+                          </span>
+                          <span
+                            className={`text-[11px] ${
+                              member.emailVerified ? 'text-slate-500' : 'text-amber-600'
+                            }`}
+                          >
+                            {member.emailVerified ? 'Email Verified' : 'Pending Email'}
+                          </span>
+                        </div>
                       </div>
                       <div className="text-xs text-slate-500">
                         Last Login: {member.lastLoginAt ? formatDateTime(member.lastLoginAt) : '—'}
@@ -270,11 +279,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
                           </td>
                           <td className="py-3 px-4">
                             <span
-                              className={`text-xs font-medium ${
+                              className={`text-xs font-medium block ${
                                 member.isActive ? 'text-emerald-700' : 'text-red-600'
                               }`}
                             >
                               {member.isActive ? 'Active' : 'Suspended'}
+                            </span>
+                            <span
+                              className={`text-[11px] ${
+                                member.emailVerified ? 'text-slate-500' : 'text-amber-600'
+                              }`}
+                            >
+                              {member.emailVerified ? 'Email Verified' : 'Pending Email'}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">

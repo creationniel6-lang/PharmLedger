@@ -29,7 +29,12 @@ import {
   signSessionToken,
   verifyPassword,
 } from './src/lib/auth-tokens.ts';
-import { AuthRequest, requireAdmin, requireAuth } from './src/middleware/auth.ts';
+import {
+  AuthRequest,
+  requireAdmin,
+  requireAuth,
+  requireVerified,
+} from './src/middleware/auth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,6 +133,7 @@ async function startServer() {
           fullName,
           passwordHash,
           role: assignedRole,
+          emailVerified: true,
           isActive: true,
         })
         .returning({
@@ -136,6 +142,7 @@ async function startServer() {
           email: users.email,
           fullName: users.fullName,
           role: users.role,
+          emailVerified: users.emailVerified,
           isActive: users.isActive,
         });
 
@@ -198,6 +205,7 @@ async function startServer() {
           email: userRow.email,
           fullName: userRow.fullName,
           role: userRow.role === 'admin' ? 'admin' : 'seller',
+          emailVerified: userRow.emailVerified,
           isActive: userRow.isActive,
         },
       });
@@ -209,13 +217,65 @@ async function startServer() {
 
   app.get('/api/auth/me', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
-      await ensureCatalogSeeded();
+      if (req.authUser?.emailVerified) {
+        await ensureCatalogSeeded();
+      }
       res.json({ user: req.authUser });
     } catch (error) {
       console.error('Session initialization failed:', error);
       res.status(500).json({ error: 'Failed to initialize pharmacy workspace.' });
     }
   });
+
+  app.post('/api/auth/sync-profile', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const actor = req.authUser!;
+      const rawName =
+        typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
+
+      let userOut = actor;
+      if (rawName.length >= 2 && rawName.length <= 80 && rawName !== actor.fullName) {
+        const [updated] = await db
+          .update(users)
+          .set({ fullName: rawName })
+          .where(eq(users.id, actor.id))
+          .returning({
+            id: users.id,
+            uid: users.uid,
+            email: users.email,
+            fullName: users.fullName,
+            role: users.role,
+            emailVerified: users.emailVerified,
+            isActive: users.isActive,
+          });
+        if (updated) {
+          userOut = {
+            id: updated.id,
+            uid: updated.uid,
+            email: updated.email,
+            fullName: updated.fullName,
+            role: updated.role === 'admin' ? 'admin' : 'seller',
+            emailVerified: updated.emailVerified,
+            isActive: updated.isActive,
+          };
+        }
+      }
+
+      if (userOut.emailVerified) {
+        await ensureCatalogSeeded();
+      }
+      res.json({ user: userOut });
+    } catch (error) {
+      console.error('Profile sync failed:', error);
+      res.status(500).json({ error: 'Failed to record account profile.' });
+    }
+  });
+
+  app.use(
+    ['/api/medications', '/api/reorders', '/api/analytics', '/api/reports', '/api/admin'],
+    requireAuth,
+    requireVerified
+  );
 
   // ── Medications & Catalog Routes ───────────────────────────────────────────
   app.get('/api/medications', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -1406,6 +1466,7 @@ async function startServer() {
             email: users.email,
             fullName: users.fullName,
             role: users.role,
+            emailVerified: users.emailVerified,
             isActive: users.isActive,
             createdAt: users.createdAt,
             lastLoginAt: users.lastLoginAt,
@@ -1470,6 +1531,7 @@ async function startServer() {
             fullName,
             passwordHash,
             role,
+            emailVerified: true,
             isActive: true,
           })
           .returning({
@@ -1478,6 +1540,7 @@ async function startServer() {
             email: users.email,
             fullName: users.fullName,
             role: users.role,
+            emailVerified: users.emailVerified,
             isActive: users.isActive,
             createdAt: users.createdAt,
             lastLoginAt: users.lastLoginAt,
@@ -1539,6 +1602,7 @@ async function startServer() {
             email: users.email,
             fullName: users.fullName,
             role: users.role,
+            emailVerified: users.emailVerified,
             isActive: users.isActive,
             createdAt: users.createdAt,
             lastLoginAt: users.lastLoginAt,

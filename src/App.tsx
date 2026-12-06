@@ -6,6 +6,7 @@
 import React from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthScreen } from './components/AuthScreen';
+import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { DashboardWorkspace } from './components/DashboardWorkspace';
 
 const AppShell: React.FC = () => {
@@ -26,6 +27,10 @@ const AppShell: React.FC = () => {
 
   if (!user) {
     return <AuthScreen />;
+  }
+
+  if (!user.emailVerified) {
+    return <EmailVerificationScreen />;
   }
 
   return <DashboardWorkspace />;

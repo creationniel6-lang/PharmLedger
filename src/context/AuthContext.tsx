@@ -1,8 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
+  updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
@@ -16,6 +20,8 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshVerificationStatus: () => Promise<boolean>;
   logout: () => Promise<void>;
   apiFetch: <T>(url: string, options?: RequestInit) => Promise<T>;
 }
@@ -23,6 +29,32 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function mapFirebaseAuthError(err: unknown, fallback: string): string {
+  const code = (err as { code?: string })?.code;
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Please sign in instead.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Password must be at least 8 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many requests. Please wait a minute and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is not enabled for this workspace.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled.';
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+      return 'Invalid email or password.';
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in popup was closed before completing.';
+    default:
+      return err instanceof Error && err.message ? err.message : fallback;
+  }
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -33,19 +65,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const tokenRef = useRef<string | null>(null);
   const authModeRef = useRef<'firebase' | 'session' | null>(null);
   const inflightFbSyncRef = useRef<Promise<UserProfile> | null>(null);
+  const manualAuthInProgressRef = useRef(false);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
   }, []);
 
-  const verifyFirebaseUserWithServer = useCallback(
-    async (fbUser: FirebaseUser, initialForceRefresh = false): Promise<UserProfile> => {
+  const syncFirebaseUserWithServer = useCallback(
+    async (
+      fbUser: FirebaseUser,
+      options: { initialForceRefresh?: boolean; fullName?: string } = {}
+    ): Promise<UserProfile> => {
       if (inflightFbSyncRef.current) {
         return inflightFbSyncRef.current;
       }
 
       const task = (async () => {
-        let forceRefresh = initialForceRefresh;
+        let forceRefresh = options.initialForceRefresh ?? false;
         let lastError = 'Authentication failed.';
 
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -53,9 +89,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           tokenRef.current = idToken;
           authModeRef.current = 'firebase';
 
-          const res = await fetch('/api/auth/me', {
-            headers: { Authorization: `Bearer ${idToken}` },
-          });
+          const endpoint = options.fullName ? '/api/auth/sync-profile' : '/api/auth/me';
+          const fetchInit: RequestInit = options.fullName
+            ? {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${idToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ fullName: options.fullName }),
+              }
+            : {
+                headers: { Authorization: `Bearer ${idToken}` },
+              };
+
+          const res = await fetch(endpoint, fetchInit);
           const data = await res.json().catch(() => ({}));
 
           if (res.ok && data?.user) {
@@ -129,9 +177,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (manualAuthInProgressRef.current) {
+        return;
+      }
+
       if (fbUser) {
         try {
-          const verifiedUser = await verifyFirebaseUserWithServer(fbUser, false);
+          const wasVerified = fbUser.emailVerified;
+          if (!wasVerified) {
+            await fbUser.reload().catch(() => {});
+          }
+          const verifiedUser = await syncFirebaseUserWithServer(fbUser, {
+            initialForceRefresh: !wasVerified && fbUser.emailVerified,
+          });
           setUser(verifiedUser);
           setAuthError(null);
         } catch (err) {
@@ -157,77 +215,175 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
-  }, [verifyFirebaseUserWithServer]);
+  }, [syncFirebaseUserWithServer]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
+    manualAuthInProgressRef.current = true;
     try {
       const cred = await signInWithPopup(auth, googleAuthProvider);
-      const verifiedUser = await verifyFirebaseUserWithServer(cred.user, true);
+      const verifiedUser = await syncFirebaseUserWithServer(cred.user, {
+        initialForceRefresh: true,
+      });
       setUser(verifiedUser);
       setAuthError(null);
     } catch (err) {
-      const fbErr = err as { code?: string; message?: string };
-      if (fbErr?.code === 'auth/popup-closed-by-user') {
-        const msg = 'Google sign-in popup was closed before completing.';
-        setAuthError(msg);
-        throw new Error(msg);
-      }
-      const msg = err instanceof Error ? err.message : 'Google sign-in cancelled or failed.';
+      const msg = mapFirebaseAuthError(err, 'Google sign-in cancelled or failed.');
       setAuthError(msg);
-      throw err;
+      throw new Error(msg);
+    } finally {
+      manualAuthInProgressRef.current = false;
     }
-  }, [verifyFirebaseUserWithServer]);
+  }, [syncFirebaseUserWithServer]);
 
-  const loginWithEmail = useCallback(async (email: string, password: string) => {
-    setAuthError(null);
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data?.error || 'Invalid credentials.');
-    }
-    tokenRef.current = data.token;
-    authModeRef.current = 'session';
-    // Trigger catalog initialization on login
-    const meRes = await fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${data.token}` },
-    });
-    if (!meRes.ok) {
-      const meData = await meRes.json().catch(() => ({}));
-      throw new Error(meData?.error || 'Unable to initialize workspace.');
-    }
-    setUser(data.user);
-  }, []);
+  const loginWithEmail = useCallback(
+    async (email: string, password: string) => {
+      setAuthError(null);
+      const cleanEmail = email.trim().toLowerCase();
+      manualAuthInProgressRef.current = true;
+
+      try {
+        try {
+          const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+          await cred.user.reload().catch(() => {});
+          const syncedUser = await syncFirebaseUserWithServer(cred.user, {
+            initialForceRefresh: true,
+          });
+          setUser(syncedUser);
+          setAuthError(null);
+          return;
+        } catch (fbErr) {
+          const code = (fbErr as { code?: string })?.code;
+          const shouldTryLocalFallback =
+            code === 'auth/invalid-credential' ||
+            code === 'auth/user-not-found' ||
+            code === 'auth/wrong-password';
+
+          if (!shouldTryLocalFallback) {
+            throw new Error(mapFirebaseAuthError(fbErr, 'Unable to sign in.'));
+          }
+        }
+
+        // Fallback for admin-provisioned local staff accounts
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error || 'Invalid email or password.');
+        }
+
+        tokenRef.current = data.token;
+        authModeRef.current = 'session';
+        const meRes = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        const meData = await meRes.json().catch(() => ({}));
+        if (!meRes.ok || !meData?.user) {
+          throw new Error(meData?.error || 'Unable to initialize workspace.');
+        }
+        setUser(meData.user);
+      } finally {
+        manualAuthInProgressRef.current = false;
+      }
+    },
+    [syncFirebaseUserWithServer]
+  );
 
   const signUpWithEmail = useCallback(
     async (fullName: string, email: string, password: string) => {
       setAuthError(null);
-      const res = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || 'Unable to register account.');
+      const cleanName = fullName.trim();
+      const cleanEmail = email.trim().toLowerCase();
+
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        throw new Error('Full name must be between 2 and 80 characters.');
       }
-      tokenRef.current = data.token;
-      authModeRef.current = 'session';
-      const meRes = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${data.token}` },
-      });
-      if (!meRes.ok) {
-        const meData = await meRes.json().catch(() => ({}));
-        throw new Error(meData?.error || 'Unable to initialize workspace.');
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new Error('Please provide a valid email address.');
       }
-      setUser(data.user);
+      if (password.length < 8 || password.length > 128) {
+        throw new Error('Password must be between 8 and 128 characters.');
+      }
+
+      manualAuthInProgressRef.current = true;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+
+        // Send verification email right after account creation
+        try {
+          await sendEmailVerification(cred.user, {
+            url: window.location.origin,
+          });
+        } catch (emailErr) {
+          console.warn('Initial verification email failed:', emailErr);
+        }
+
+        // Force-refresh token so claims are up-to-date and record user in PostgreSQL
+        const createdUser = await syncFirebaseUserWithServer(cred.user, {
+          initialForceRefresh: true,
+          fullName: cleanName,
+        });
+        setUser(createdUser);
+        setAuthError(null);
+      } catch (err) {
+        if ((err as { code?: string })?.code) {
+          throw new Error(mapFirebaseAuthError(err, 'Unable to register account.'));
+        }
+        throw err instanceof Error ? err : new Error('Unable to register account.');
+      } finally {
+        manualAuthInProgressRef.current = false;
+      }
     },
-    []
+    [syncFirebaseUserWithServer]
   );
+
+  const resendVerificationEmail = useCallback(async () => {
+    const currentFbUser = auth.currentUser;
+    if (!currentFbUser) {
+      throw new Error('Session expired. Please sign in again to resend the confirmation email.');
+    }
+
+    await currentFbUser.reload();
+    if (currentFbUser.emailVerified) {
+      const verifiedUser = await syncFirebaseUserWithServer(currentFbUser, {
+        initialForceRefresh: true,
+      });
+      setUser(verifiedUser);
+      return;
+    }
+
+    try {
+      await sendEmailVerification(currentFbUser, {
+        url: window.location.origin,
+      });
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/too-many-requests') {
+        throw new Error(
+          'A confirmation link was sent recently. Please check your inbox and spam folder, or wait a minute before trying again.'
+        );
+      }
+      throw new Error(mapFirebaseAuthError(err, 'Unable to resend confirmation email.'));
+    }
+  }, [syncFirebaseUserWithServer]);
+
+  const refreshVerificationStatus = useCallback(async (): Promise<boolean> => {
+    const currentFbUser = auth.currentUser;
+    if (!currentFbUser) {
+      return Boolean(user?.emailVerified);
+    }
+
+    await currentFbUser.reload();
+    const syncedUser = await syncFirebaseUserWithServer(currentFbUser, {
+      initialForceRefresh: true,
+    });
+    setUser(syncedUser);
+    return Boolean(syncedUser.emailVerified);
+  }, [syncFirebaseUserWithServer, user?.emailVerified]);
 
   const logout = useCallback(async () => {
     const mode = authModeRef.current;
@@ -250,6 +406,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         loginWithEmail,
         signUpWithEmail,
+        resendVerificationEmail,
+        refreshVerificationStatus,
         logout,
         apiFetch,
       }}

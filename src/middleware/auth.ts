@@ -13,6 +13,7 @@ export interface AuthenticatedUser {
   email: string;
   fullName: string;
   role: UserRole;
+  emailVerified: boolean;
   isActive: boolean;
 }
 
@@ -22,16 +23,33 @@ export interface AuthRequest extends Request {
 
 const INITIAL_ADMIN_EMAIL = 'creationniel6@gmail.com';
 
-async function syncUserFromIdentity(uid: string, email: string, fullName: string): Promise<AuthenticatedUser> {
+async function syncUserFromIdentity(
+  uid: string,
+  email: string,
+  fullName: string,
+  emailVerified: boolean
+): Promise<AuthenticatedUser> {
   const normalizedEmail = email.trim().toLowerCase();
+  const cleanName = fullName.trim();
 
   try {
     const existingByUid = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
     if (existingByUid.length > 0) {
+      const prev = existingByUid[0];
+      const nextVerified = prev.emailVerified || emailVerified;
+      const nextName =
+        cleanName && prev.fullName === normalizedEmail.split('@')[0]
+          ? cleanName
+          : prev.fullName;
       const updated = await db
         .update(users)
-        .set({ lastLoginAt: new Date(), email: normalizedEmail })
-        .where(eq(users.id, existingByUid[0].id))
+        .set({
+          lastLoginAt: new Date(),
+          email: normalizedEmail,
+          emailVerified: nextVerified,
+          fullName: nextName,
+        })
+        .where(eq(users.id, prev.id))
         .returning();
       return {
         id: updated[0].id,
@@ -39,16 +57,28 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
         email: updated[0].email,
         fullName: updated[0].fullName,
         role: (updated[0].role === 'admin' ? 'admin' : 'seller') as UserRole,
+        emailVerified: updated[0].emailVerified,
         isActive: updated[0].isActive,
       };
     }
 
     const existingByEmail = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
     if (existingByEmail.length > 0) {
+      const prev = existingByEmail[0];
+      const nextVerified = prev.emailVerified || emailVerified;
+      const nextName =
+        cleanName && prev.fullName === normalizedEmail.split('@')[0]
+          ? cleanName
+          : prev.fullName;
       const updated = await db
         .update(users)
-        .set({ uid, lastLoginAt: new Date() })
-        .where(eq(users.id, existingByEmail[0].id))
+        .set({
+          uid,
+          lastLoginAt: new Date(),
+          emailVerified: nextVerified,
+          fullName: nextName,
+        })
+        .where(eq(users.id, prev.id))
         .returning();
       return {
         id: updated[0].id,
@@ -56,6 +86,7 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
         email: updated[0].email,
         fullName: updated[0].fullName,
         role: (updated[0].role === 'admin' ? 'admin' : 'seller') as UserRole,
+        emailVerified: updated[0].emailVerified,
         isActive: updated[0].isActive,
       };
     }
@@ -69,8 +100,9 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
       .values({
         uid,
         email: normalizedEmail,
-        fullName: fullName.trim() || normalizedEmail.split('@')[0],
+        fullName: cleanName || normalizedEmail.split('@')[0],
         role: assignedRole,
+        emailVerified,
         isActive: true,
       })
       .onConflictDoNothing()
@@ -83,6 +115,7 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
         email: inserted[0].email,
         fullName: inserted[0].fullName,
         role: (inserted[0].role === 'admin' ? 'admin' : 'seller') as UserRole,
+        emailVerified: inserted[0].emailVerified,
         isActive: inserted[0].isActive,
       };
     }
@@ -103,6 +136,7 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
       email: fallbackRow.email,
       fullName: fallbackRow.fullName,
       role: (fallbackRow.role === 'admin' ? 'admin' : 'seller') as UserRole,
+      emailVerified: fallbackRow.emailVerified,
       isActive: fallbackRow.isActive,
     };
   } catch (error) {
@@ -155,6 +189,7 @@ export const requireAuth = async (
         email: userRow.email,
         fullName: userRow.fullName,
         role: userRow.role === 'admin' ? 'admin' : 'seller',
+        emailVerified: userRow.emailVerified,
         isActive: userRow.isActive,
       };
       next();
@@ -196,7 +231,8 @@ export const requireAuth = async (
     const user = await syncUserFromIdentity(
       decoded.uid,
       email,
-      decoded.name || email.split('@')[0]
+      decoded.name || email.split('@')[0],
+      Boolean(decoded.email_verified)
     );
     if (!user.isActive) {
       res.status(403).json({ error: 'Account has been deactivated by an administrator' });
@@ -211,6 +247,25 @@ export const requireAuth = async (
       code: 'DB_UNAVAILABLE',
     });
   }
+};
+
+export const requireVerified = (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  if (!req.authUser) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  if (!req.authUser.emailVerified) {
+    res.status(403).json({
+      error: 'Please confirm your email address before accessing pharmacy records.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+    return;
+  }
+  next();
 };
 
 export const requireAdmin = (

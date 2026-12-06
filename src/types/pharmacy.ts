@@ -6,6 +6,7 @@ export interface UserProfile {
   email: string;
   fullName: string;
   role: UserRole;
+  emailVerified: boolean;
   isActive: boolean;
   createdAt?: string;
   lastLoginAt?: string;

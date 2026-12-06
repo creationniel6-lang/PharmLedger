@@ -267,8 +267,8 @@ export const AuthScreen: React.FC = () => {
           </form>
 
           <p className="mt-5 text-xs text-slate-500 leading-relaxed">
-            New accounts start with Seller counter permissions unless assigned Administrator
-            privileges by your pharmacy lead.
+            New staff sign-ups receive an email confirmation link and start with Seller counter
+            permissions unless assigned Administrator privileges by your pharmacy lead.
           </p>
         </div>
       </div>
