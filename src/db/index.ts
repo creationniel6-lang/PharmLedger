@@ -34,6 +34,8 @@ const TRANSIENT_DB_PATTERNS = [
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',
+  'ENOENT',
+  'ENETUNREACH',
   'EPIPE',
   'Connection terminated',
   'timeout exceeded',
@@ -46,11 +48,19 @@ const TRANSIENT_DB_PATTERNS = [
   '08001',
 ];
 
-function isTransientDbError(err: unknown): boolean {
+export function isTransientDbError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
-  const e = err as { code?: string; message?: string; cause?: unknown };
+  const e = err as {
+    code?: string;
+    message?: string;
+    cause?: unknown;
+    errors?: unknown[];
+  };
   const combined = `${e.code || ''} ${e.message || ''}`;
   if (TRANSIENT_DB_PATTERNS.some((p) => combined.includes(p))) {
+    return true;
+  }
+  if (Array.isArray(e.errors) && e.errors.some((inner) => isTransientDbError(inner))) {
     return true;
   }
   return e.cause ? isTransientDbError(e.cause) : false;
@@ -59,7 +69,7 @@ function isTransientDbError(err: unknown): boolean {
 export async function withDbRetry<T>(
   operation: () => Promise<T>,
   attempts = 3,
-  delayMs = 1000
+  delayMs = 800
 ): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
@@ -68,19 +78,12 @@ export async function withDbRetry<T>(
     } catch (err) {
       lastErr = err;
       if (i < attempts - 1 && isTransientDbError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, delayMs * (i + 1)));
+        const jitter = Math.floor(Math.random() * 250);
+        await new Promise((resolve) => setTimeout(resolve, delayMs * (i + 1) + jitter));
         continue;
       }
       throw err;
     }
   }
   throw lastErr;
-}
-
-export async function warmUpDatabase(): Promise<void> {
-  try {
-    await withDbRetry(() => pool.query('SELECT 1'), 3, 1000);
-  } catch (err) {
-    console.warn('Initial Cloud SQL warm-up check did not complete yet:', err);
-  }
 }

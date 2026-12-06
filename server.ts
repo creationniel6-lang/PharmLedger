@@ -16,7 +16,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { db, warmUpDatabase, withDbRetry } from './src/db/index.ts';
+import { db, withDbRetry } from './src/db/index.ts';
 import {
   inventoryMovements,
   medications,
@@ -220,7 +220,7 @@ async function startServer() {
   app.get('/api/auth/me', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       if (req.authUser?.emailVerified) {
-        await ensureCatalogSeeded();
+        await withDbRetry(() => ensureCatalogSeeded());
       }
       res.json({ user: req.authUser });
     } catch (error) {
@@ -264,7 +264,7 @@ async function startServer() {
       }
 
       if (userOut.emailVerified) {
-        await ensureCatalogSeeded();
+        await withDbRetry(() => ensureCatalogSeeded());
       }
       res.json({ user: userOut });
     } catch (error) {
@@ -1636,7 +1636,6 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`PharmLedger server listening on port ${PORT}`);
-    void warmUpDatabase();
   });
 }
 

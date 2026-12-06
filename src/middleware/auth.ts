@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { count, eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { verifySessionToken } from '../lib/auth-tokens.ts';
-import { db, withDbRetry } from '../db/index.ts';
+import { db, isTransientDbError, withDbRetry } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 
 export type UserRole = 'admin' | 'seller';
@@ -198,7 +198,17 @@ export const requireAuth = async (
       return;
     } catch (dbErr) {
       console.error('Database lookup failed during session auth:', dbErr);
-      res.status(503).json({ error: 'Database is waking up. Please try again in a moment.', code: 'DB_UNAVAILABLE' });
+      if (isTransientDbError(dbErr)) {
+        res.status(503).json({
+          error: 'Database is waking up. Please try again in a moment.',
+          code: 'DB_UNAVAILABLE',
+        });
+      } else {
+        res.status(500).json({
+          error: 'Unable to load account record. Please try again.',
+          code: 'DB_ERROR',
+        });
+      }
       return;
     }
   }
@@ -246,10 +256,17 @@ export const requireAuth = async (
     next();
   } catch (dbErr) {
     console.error('User identity sync failed:', dbErr);
-    res.status(503).json({
-      error: 'Database is waking up. Please try again in a moment.',
-      code: 'DB_UNAVAILABLE',
-    });
+    if (isTransientDbError(dbErr)) {
+      res.status(503).json({
+        error: 'Database is waking up. Please try again in a moment.',
+        code: 'DB_UNAVAILABLE',
+      });
+    } else {
+      res.status(500).json({
+        error: 'Unable to synchronize user profile with database.',
+        code: 'DB_ERROR',
+      });
+    }
   }
 };
 

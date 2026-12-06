@@ -17,7 +17,9 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   authError: string | null;
+  dbUnavailable: boolean;
   clearAuthError: () => void;
+  retrySession: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
@@ -64,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [dbUnavailable, setDbUnavailable] = useState(false);
 
   // Store token strictly in memory (never in localStorage or sessionStorage)
   const tokenRef = useRef<string | null>(null);
@@ -73,6 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
+    setDbUnavailable(false);
   }, []);
 
   const syncFirebaseUserWithServer = useCallback(
@@ -88,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let forceRefresh = options.initialForceRefresh ?? false;
         let lastError = 'Authentication failed.';
 
-        for (let attempt = 0; attempt < 5; attempt++) {
+        for (let attempt = 0; attempt < 6; attempt++) {
           const idToken = await fbUser.getIdToken(forceRefresh);
           tokenRef.current = idToken;
           authModeRef.current = 'firebase';
@@ -121,15 +125,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             continue;
           }
 
-          if (res.status === 503 && attempt < 4) {
-            await sleep(1000 * (attempt + 1));
+          if (res.status === 503 && attempt < 5) {
+            await sleep(1500 + attempt * 500);
             continue;
           }
 
-          throw new Error(lastError);
+          const err = new Error(lastError) as Error & { status?: number; code?: string };
+          err.status = res.status;
+          err.code = data?.code;
+          throw err;
         }
 
-        throw new Error(lastError);
+        const err = new Error(lastError) as Error & { status?: number; code?: string };
+        err.status = 503;
+        err.code = 'DB_UNAVAILABLE';
+        throw err;
       })();
 
       inflightFbSyncRef.current = task;
@@ -179,6 +189,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return data as T;
   }, []);
 
+  const restoreFirebaseSession = useCallback(
+    async (fbUser: FirebaseUser) => {
+      try {
+        setDbUnavailable(false);
+        const wasVerified = fbUser.emailVerified;
+        if (!wasVerified) {
+          await fbUser.reload().catch(() => {});
+        }
+        const verifiedUser = await syncFirebaseUserWithServer(fbUser, {
+          initialForceRefresh: !wasVerified && fbUser.emailVerified,
+        });
+        setUser(verifiedUser);
+        setAuthError(null);
+        setDbUnavailable(false);
+      } catch (err) {
+        const typedErr = err as Error & { status?: number; code?: string };
+        if (typedErr?.status === 503 || typedErr?.code === 'DB_UNAVAILABLE') {
+          // Keep Firebase session intact while Cloud SQL wakes up
+          setDbUnavailable(true);
+          setAuthError(
+            typedErr.message || 'Database is waking up. Please try again in a moment.'
+          );
+          return;
+        }
+        tokenRef.current = null;
+        authModeRef.current = null;
+        setUser(null);
+        setDbUnavailable(false);
+        await firebaseSignOut(auth).catch(() => {});
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Session could not be verified. Please sign in again.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [syncFirebaseUserWithServer]
+  );
+
+  const retrySession = useCallback(async () => {
+    if (!auth.currentUser) {
+      setDbUnavailable(false);
+      return;
+    }
+    setLoading(true);
+    setAuthError(null);
+    await restoreFirebaseSession(auth.currentUser);
+  }, [restoreFirebaseSession]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (manualAuthInProgressRef.current) {
@@ -186,40 +247,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (fbUser) {
-        try {
-          const wasVerified = fbUser.emailVerified;
-          if (!wasVerified) {
-            await fbUser.reload().catch(() => {});
-          }
-          const verifiedUser = await syncFirebaseUserWithServer(fbUser, {
-            initialForceRefresh: !wasVerified && fbUser.emailVerified,
-          });
-          setUser(verifiedUser);
-          setAuthError(null);
-        } catch (err) {
-          tokenRef.current = null;
-          authModeRef.current = null;
-          setUser(null);
-          await firebaseSignOut(auth).catch(() => {});
-          setAuthError(
-            err instanceof Error
-              ? err.message
-              : 'Session could not be verified. Please sign in again.'
-          );
-        } finally {
-          setLoading(false);
-        }
+        await restoreFirebaseSession(fbUser);
       } else {
         if (authModeRef.current !== 'session') {
           tokenRef.current = null;
           setUser(null);
         }
+        setDbUnavailable(false);
         setLoading(false);
       }
     });
 
     return () => unsubscribe();
-  }, [syncFirebaseUserWithServer]);
+  }, [restoreFirebaseSession]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -425,7 +465,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         authError,
+        dbUnavailable,
         clearAuthError,
+        retrySession,
         signInWithGoogle,
         loginWithEmail,
         signUpWithEmail,
