@@ -45,7 +45,7 @@ export const AuthScreen: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
       {/* Left Domain Context Column */}
-      <div className="lg:w-1/2 bg-[#0B1120] text-white p-8 lg:p-16 flex flex-col justify-between">
+      <div className="lg:w-1/2 bg-[#0B1120] text-white p-6 sm:p-10 lg:p-16 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center font-display font-bold text-white text-lg">
@@ -56,40 +56,40 @@ export const AuthScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="mt-14 max-w-lg">
+          <div className="mt-8 sm:mt-12 lg:mt-14 max-w-lg">
             <p className="text-xs font-medium text-emerald-400 tracking-wide mb-3">
               Clinical Inventory &amp; Dispensing Control
             </p>
-            <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
               Precision stock control for modern pharmacy operations.
             </h1>
-            <p className="mt-4 text-slate-300 text-base leading-relaxed">
+            <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
               Manage 500 pre-registered pharmaceutical SKUs, monitor batch expiration horizons,
               coordinate supplier reorders, and print monthly audit reports from one unified ledger.
             </p>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-xl border-t border-slate-800 pt-8">
+          <div className="mt-8 sm:mt-12 grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6 max-w-xl border-t border-slate-800 pt-6 sm:pt-8">
             <div>
-              <div className="font-mono text-2xl font-semibold text-white tabular-nums">500 SKUs</div>
+              <div className="font-mono text-xl sm:text-2xl font-semibold text-white tabular-nums">500 SKUs</div>
               <p className="mt-1 text-sm text-slate-400">
                 Pre-registered medications and medical supplies ready for image upload and shelf tracking.
               </p>
             </div>
             <div>
-              <div className="font-mono text-2xl font-semibold text-white tabular-nums">Admin &amp; Seller</div>
+              <div className="font-mono text-xl sm:text-2xl font-semibold text-white tabular-nums">Admin &amp; Seller</div>
               <p className="mt-1 text-sm text-slate-400">
                 Separate dispensary counter controls and administrative financial &amp; RBAC governance.
               </p>
             </div>
             <div>
-              <div className="font-mono text-2xl font-semibold text-white tabular-nums">Expiry Watch</div>
+              <div className="font-mono text-xl sm:text-2xl font-semibold text-white tabular-nums">Expiry Watch</div>
               <p className="mt-1 text-sm text-slate-400">
                 Automated reorder thresholds and 30/60-day batch expiration alerts.
               </p>
             </div>
             <div>
-              <div className="font-mono text-2xl font-semibold text-white tabular-nums">Monthly Audits</div>
+              <div className="font-mono text-xl sm:text-2xl font-semibold text-white tabular-nums">Monthly Audits</div>
               <p className="mt-1 text-sm text-slate-400">
                 One-click printable monthly inventory activity ledgers with movement reconciliation.
               </p>
@@ -97,15 +97,15 @@ export const AuthScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-slate-800 flex items-center gap-2 text-xs text-slate-400">
+        <div className="mt-8 sm:mt-12 pt-6 border-t border-slate-800 flex items-center gap-2 text-xs text-slate-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>Role-verified access control · PostgreSQL transactional inventory ledger</span>
         </div>
       </div>
 
       {/* Right Authentication Form Column */}
-      <div className="lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-8">
+      <div className="lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-5 sm:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="font-display text-2xl font-semibold text-slate-900">

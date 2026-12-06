@@ -193,7 +193,7 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="p-3.5 flex items-center justify-between gap-4 hover:bg-slate-50"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <button
@@ -233,8 +233,8 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pl-14 sm:pl-0">
+                      <div className="text-left sm:text-right">
                         <div className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
                           {formatCurrency(item.unitPriceCents)}
                         </div>
@@ -254,7 +254,7 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
                         type="button"
                         disabled={item.stockQty === 0 || expired}
                         onClick={() => addToCart(item)}
-                        className="py-1.5 px-3 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap"
+                        className="py-2 sm:py-1.5 px-4 sm:px-3 min-h-[38px] sm:min-h-0 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap"
                       >
                         {expired ? 'Expired' : item.stockQty === 0 ? 'Empty' : 'Add'}
                       </button>
@@ -268,7 +268,7 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
 
         {/* Dispensing Ticket */}
         <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-teal-700" />
@@ -304,7 +304,7 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => updateCartQty(line.item.id, line.qty - 1)}
-                        className="w-7 h-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-mono"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-mono"
                       >
                         -
                       </button>
@@ -314,7 +314,7 @@ export const SellerPanel: React.FC<SellerPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => updateCartQty(line.item.id, line.qty + 1)}
-                        className="w-7 h-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-mono"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-mono"
                       >
                         +
                       </button>

@@ -24,6 +24,8 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type {
@@ -82,6 +84,7 @@ export const DashboardWorkspace: React.FC = () => {
   const isAdmin = effectiveRole === 'admin';
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<ActiveSection>(
     actualRole === 'seller' ? 'seller' : 'inventory'
   );
@@ -293,241 +296,271 @@ export const DashboardWorkspace: React.FC = () => {
 
   const showCatalogGrid = activeSection === 'inventory' || activeSection === 'replenish';
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] flex">
-      {/* Dark Obsidian Navy Sidebar */}
-      {!sidebarCollapsed && (
-        <aside className="w-64 bg-[#0B1120] text-slate-300 flex flex-col shrink-0 print:hidden select-none">
-          {/* Sidebar Brand Header */}
-          <div className="px-5 pt-5 pb-4 border-b border-slate-800/80 flex items-start justify-between gap-2">
-            <div>
-              <div className="font-display text-lg font-bold tracking-tight text-white">
-                PharmLedger
-              </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                {isAdmin ? 'Admin & Counter Access' : 'Dispensary Counter Access'}
-              </div>
-            </div>
-            <div className="flex items-center gap-1 text-slate-400">
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setActiveSection('admin')}
-                  className="p-1.5 rounded-md hover:bg-slate-800 hover:text-white transition-colors"
-                  title="Access Control Settings"
-                >
-                  <Settings className="w-4 h-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(true)}
-                className="p-1.5 rounded-md hover:bg-slate-800 hover:text-white transition-colors"
-                title="Collapse sidebar"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
-            </div>
+  const navigateToSection = (id: ActiveSection) => {
+    setActiveSection(id);
+    if (id === 'inventory') setStatusFilter('all');
+    if (id === 'replenish') {
+      setStatusFilter('no_image');
+      setPage(1);
+    }
+    setMobileDrawerOpen(false);
+  };
+
+  const renderSidebarBody = (isMobileDrawer: boolean) => (
+    <>
+      {/* Sidebar Brand Header */}
+      <div className="px-5 pt-5 pb-4 border-b border-slate-800/80 flex items-start justify-between gap-2">
+        <div>
+          <div className="font-display text-lg font-bold tracking-tight text-white">
+            PharmLedger
           </div>
-
-          {/* Scrollable Nav Sections */}
-          <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-            {isAdmin ? (
-              <div>
-                <div className="px-3 mb-2 text-xs font-medium text-slate-500">
-                  Admin Console
-                </div>
-                <nav className="space-y-1">
-                  {adminNav.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveSection(item.id);
-                          if (item.id === 'inventory') setStatusFilter('all');
-                        }}
-                        className={`w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
-                          active
-                            ? 'bg-emerald-600 text-white'
-                            : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 truncate">
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.badge !== undefined && item.badge > 0 && (
-                          <span
-                            className={`font-mono text-xs tabular-nums ${
-                              active ? 'text-white' : 'text-slate-400'
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-            ) : (
-              <div>
-                <div className="px-3 mb-2 text-xs font-medium text-slate-500">
-                  Inventory &amp; Reports
-                </div>
-                <nav className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSection('inventory');
-                      setStatusFilter('all');
-                    }}
-                    className={`w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                      activeSection === 'inventory'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <Package className="w-4 h-4 shrink-0" />
-                    <span>Inventory &amp; Stock</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('alerts')}
-                    className={`w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
-                      activeSection === 'alerts'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <CalendarClock className="w-4 h-4 shrink-0" />
-                      <span>Expiry Monitor</span>
-                    </span>
-                    {alertCount > 0 && (
-                      <span className="font-mono text-xs tabular-nums">{alertCount}</span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('reports')}
-                    className={`w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                      activeSection === 'reports'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4 shrink-0" />
-                    <span>Monthly Reports</span>
-                  </button>
-                </nav>
-              </div>
-            )}
-
-            <div>
-              <div className="px-3 mb-2 text-xs font-medium text-slate-500">
-                Seller Panel
-              </div>
-              <nav className="space-y-1">
-                {sellerNav.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeSection === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveSection(item.id);
-                        if (item.id === 'replenish') {
-                          setStatusFilter('no_image');
-                          setPage(1);
-                        }
-                      }}
-                      className={`w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-emerald-600 text-white'
-                          : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
+          <div className="text-xs text-slate-400 mt-0.5">
+            {isAdmin ? 'Admin & Counter Access' : 'Dispensary Counter Access'}
           </div>
-
-          {/* Bottom Pinned Profile & Role Switcher */}
-          <div className="p-4 border-t border-slate-800/80 space-y-3 bg-[#090E1A]">
-            {actualRole === 'admin' && (
-              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setRolePreview('admin')}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors ${
-                    rolePreview === 'admin'
-                      ? 'bg-slate-700 text-white'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRolePreview('seller');
-                    if (
-                      activeSection === 'admin' ||
-                      activeSection === 'pricing'
-                    ) {
-                      setActiveSection('seller');
-                    }
-                  }}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors ${
-                    rolePreview === 'seller'
-                      ? 'bg-slate-700 text-white'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Staff View
-                </button>
-              </div>
-            )}
-
-            <div>
-              <div className="text-sm font-semibold text-white truncate">
-                {user?.fullName}
-              </div>
-              <div className="text-xs text-slate-400 truncate">
-                {user?.email} · {effectiveRole === 'admin' ? 'Admin' : 'Seller'}
-              </div>
-            </div>
-
+        </div>
+        <div className="flex items-center gap-1 text-slate-400">
+          {isAdmin && (
             <button
               type="button"
-              onClick={logout}
-              className="w-full py-2 px-3 rounded-lg border border-slate-700 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 transition-colors"
+              onClick={() => navigateToSection('admin')}
+              className="p-1.5 rounded-md hover:bg-slate-800 hover:text-white transition-colors"
+              title="Access Control Settings"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <Settings className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              isMobileDrawer ? setMobileDrawerOpen(false) : setSidebarCollapsed(true)
+            }
+            className="p-1.5 rounded-md hover:bg-slate-800 hover:text-white transition-colors"
+            title={isMobileDrawer ? 'Close navigation menu' : 'Collapse sidebar'}
+          >
+            {isMobileDrawer ? (
+              <X className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Nav Sections */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        {isAdmin ? (
+          <div>
+            <div className="px-3 mb-2 text-xs font-medium text-slate-500">
+              Admin Console
+            </div>
+            <nav className="space-y-1">
+              {adminNav.map((item) => {
+                const Icon = item.icon;
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateToSection(item.id)}
+                    className={`w-full px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        className={`font-mono text-xs tabular-nums ${
+                          active ? 'text-white' : 'text-slate-400'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        ) : (
+          <div>
+            <div className="px-3 mb-2 text-xs font-medium text-slate-500">
+              Inventory &amp; Reports
+            </div>
+            <nav className="space-y-1">
+              <button
+                type="button"
+                onClick={() => navigateToSection('inventory')}
+                className={`w-full px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                  activeSection === 'inventory'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                }`}
+              >
+                <Package className="w-4 h-4 shrink-0" />
+                <span>Inventory &amp; Stock</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToSection('alerts')}
+                className={`w-full px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+                  activeSection === 'alerts'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <CalendarClock className="w-4 h-4 shrink-0" />
+                  <span>Expiry Monitor</span>
+                </span>
+                {alertCount > 0 && (
+                  <span className="font-mono text-xs tabular-nums">{alertCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToSection('reports')}
+                className={`w-full px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                  activeSection === 'reports'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                }`}
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>Monthly Reports</span>
+              </button>
+            </nav>
+          </div>
+        )}
+
+        <div>
+          <div className="px-3 mb-2 text-xs font-medium text-slate-500">
+            Seller Panel
+          </div>
+          <nav className="space-y-1">
+            {sellerNav.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateToSection(item.id)}
+                  className={`w-full px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+
+      {/* Bottom Pinned Profile & Role Switcher */}
+      <div className="p-4 border-t border-slate-800/80 space-y-3 bg-[#090E1A]">
+        {actualRole === 'admin' && (
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setRolePreview('admin')}
+              className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors ${
+                rolePreview === 'admin'
+                  ? 'bg-slate-700 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRolePreview('seller');
+                if (activeSection === 'admin' || activeSection === 'pricing') {
+                  setActiveSection('seller');
+                }
+                setMobileDrawerOpen(false);
+              }}
+              className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors ${
+                rolePreview === 'seller'
+                  ? 'bg-slate-700 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Staff View
             </button>
           </div>
+        )}
+
+        <div>
+          <div className="text-sm font-semibold text-white truncate">
+            {user?.fullName}
+          </div>
+          <div className="text-xs text-slate-400 truncate">
+            {user?.email} · {effectiveRole === 'admin' ? 'Admin' : 'Seller'}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={logout}
+          className="w-full py-2 px-3 min-h-[40px] rounded-lg border border-slate-700 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex overflow-x-hidden">
+      {/* Desktop Persistent Sidebar (lg and up) */}
+      {!sidebarCollapsed && (
+        <aside className="hidden lg:flex w-64 bg-[#0B1120] text-slate-300 flex-col shrink-0 print:hidden select-none sticky top-0 h-screen">
+          {renderSidebarBody(false)}
         </aside>
+      )}
+
+      {/* Mobile / Tablet Slide-Over Drawer */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/60"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#0B1120] text-slate-300 flex flex-col h-full select-none">
+            {renderSidebarBody(true)}
+          </aside>
+        </div>
       )}
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Utility Bar */}
-        <header className="h-14 bg-white border-b border-slate-200 px-5 flex items-center justify-between gap-4 shrink-0 print:hidden">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 shrink-0 print:hidden">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="lg:hidden min-h-[40px] min-w-[40px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center shrink-0"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
-              className="py-1.5 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex py-1.5 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               {sidebarCollapsed ? (
                 <>
@@ -541,62 +574,49 @@ export const DashboardWorkspace: React.FC = () => {
                 </>
               )}
             </button>
-            <div className="text-sm font-medium text-slate-700 truncate">
+
+            <div className="text-xs sm:text-sm font-medium text-slate-700 truncate">
               {breadcrumbMap[activeSection]}
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveSection('alerts')}
-              className="py-1.5 px-3 rounded-lg border border-red-200 bg-red-50/40 hover:bg-red-50 text-xs font-medium text-red-600 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              onClick={() => navigateToSection('alerts')}
+              className="py-1.5 px-2.5 sm:px-3 min-h-[36px] rounded-lg border border-red-200 bg-red-50/40 hover:bg-red-50 text-xs font-medium text-red-600 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Bell className="w-3.5 h-3.5" />
-              <span>Expiry &amp; Stock Alerts ({alertCount})</span>
+              <span className="hidden sm:inline">Expiry &amp; Stock Alerts ({alertCount})</span>
+              <span className="sm:hidden font-mono">{alertCount}</span>
             </button>
 
             {isAdmin ? (
               <button
                 type="button"
                 onClick={() => setShowAddModal(true)}
-                className="py-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="py-1.5 px-2.5 sm:px-3.5 min-h-[36px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add Product</span>
+                <span className="hidden sm:inline">Add Product</span>
+                <span className="sm:hidden">Add</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => setActiveSection('seller')}
-                className="py-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                onClick={() => navigateToSection('seller')}
+                className="py-1.5 px-2.5 sm:px-3.5 min-h-[36px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
-                <span>POS Checkout</span>
+                <span className="hidden sm:inline">POS Checkout</span>
+                <span className="sm:hidden">POS</span>
               </button>
             )}
           </div>
         </header>
 
         {/* Scrollable Workspace Body */}
-        <main className="flex-1 p-6 max-w-[1480px] w-full mx-auto space-y-5 print:p-0">
-          {/* Mobile Section Bar */}
-          <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 print:hidden">
-            {(isAdmin ? [...adminNav, ...sellerNav] : sellerNav).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveSection(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 border ${
-                  activeSection === item.id
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-white border-slate-300 text-slate-700'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1480px] w-full mx-auto space-y-5 print:p-0">
 
           {showCatalogGrid && (
             <div className="space-y-5">
@@ -821,7 +841,7 @@ export const DashboardWorkspace: React.FC = () => {
 
                 {/* Dropdowns + Status Filter Tabs */}
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5">
                     <select
                       value={categoryFilter}
                       onChange={(e) => {
@@ -829,7 +849,7 @@ export const DashboardWorkspace: React.FC = () => {
                         setViewMode('batches');
                         setPage(1);
                       }}
-                      className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
+                      className="w-full sm:w-auto px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
                     >
                       <option value="all">All Categories</option>
                       {categories.map((cat) => (
@@ -846,7 +866,7 @@ export const DashboardWorkspace: React.FC = () => {
                         setViewMode('batches');
                         setPage(1);
                       }}
-                      className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
+                      className="w-full sm:w-auto px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
                     >
                       <option value="all">All Product Classifications</option>
                       <option value="rx">Prescription Required (Rx)</option>
@@ -860,7 +880,7 @@ export const DashboardWorkspace: React.FC = () => {
                         setViewMode('batches');
                         setPage(1);
                       }}
-                      className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
+                      className="w-full sm:w-auto px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
                     >
                       <option value="all">
                         All Drug Manufacturers ({manufacturers.length})
@@ -875,7 +895,7 @@ export const DashboardWorkspace: React.FC = () => {
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
-                      className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
+                      className="w-full sm:w-auto px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700"
                     >
                       <option value="sku">Sort: SKU</option>
                       <option value="name">Sort: Name</option>
@@ -981,106 +1001,72 @@ export const DashboardWorkspace: React.FC = () => {
                       </button>
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
-                            <th className="py-3.5 px-4">Medication &amp; Classification</th>
-                            <th className="py-3.5 px-4">Manufacturer / Batch / Shelf</th>
-                            <th className="py-3.5 px-4 text-right">Stock / Min</th>
-                            <th className="py-3.5 px-4 text-right">
-                              {isAdmin ? 'Cost / Retail' : 'Retail Price'}
-                            </th>
-                            <th className="py-3.5 px-4">Expiration</th>
-                            <th className="py-3.5 px-4 text-right">
-                              {isAdmin ? 'Admin Actions' : 'Quick Actions'}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200 text-sm">
-                          {items.map((item) => {
-                            const stockState = getStockStatus(item.stockQty, item.reorderLevel);
-                            const expState = getExpiryStatus(item.expiryDate);
-                            const isBusy = busyItemId === item.id;
-                            const costCents = item.costPriceCents ?? 0;
-                            const marginPct =
-                              item.unitPriceCents > 0 && isAdmin
-                                ? Math.round(
-                                    ((item.unitPriceCents - costCents) / item.unitPriceCents) *
-                                      100
-                                  )
-                                : 0;
+                    <>
+                      {/* Mobile Card List (< md) */}
+                      <div className="md:hidden divide-y divide-slate-200">
+                        {items.map((item) => {
+                          const stockState = getStockStatus(item.stockQty, item.reorderLevel);
+                          const expState = getExpiryStatus(item.expiryDate);
+                          const isBusy = busyItemId === item.id;
+                          const costCents = item.costPriceCents ?? 0;
+                          const marginPct =
+                            item.unitPriceCents > 0 && isAdmin
+                              ? Math.round(
+                                  ((item.unitPriceCents - costCents) / item.unitPriceCents) *
+                                    100
+                                )
+                              : 0;
 
-                            return (
-                              <tr key={item.id} className="hover:bg-slate-50/70">
-                                <td className="py-3 px-4">
-                                  <div className="flex items-start gap-3.5">
-                                    <label
-                                      className="w-11 h-11 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer hover:border-emerald-600 transition-colors"
-                                      title={
-                                        item.imageUrl
-                                          ? 'Click to replace photo'
-                                          : 'Click to upload product photo'
-                                      }
-                                    >
-                                      {item.imageUrl ? (
-                                        <img
-                                          src={item.imageUrl}
-                                          alt={item.name}
-                                          referrerPolicy="no-referrer"
-                                          className="w-full h-full object-cover"
-                                        />
-                                      ) : (
-                                        <Pill className="w-4 h-4 text-slate-400" />
-                                      )}
-                                      <input
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp"
-                                        disabled={isBusy}
-                                        onChange={(e) => handleInlineImageUpload(item, e)}
-                                        className="sr-only"
-                                      />
-                                    </label>
-                                    <div className="min-w-0">
-                                      <div className="font-semibold text-slate-900">
-                                        {item.name}
-                                      </div>
-                                      <div className="text-xs text-slate-500 mt-0.5">
-                                        {item.genericName} · {item.dosageForm} · {item.category}
-                                      </div>
-                                      <div
-                                        className={`text-xs font-medium mt-0.5 ${
-                                          item.requiresPrescription
-                                            ? 'text-slate-700'
-                                            : 'text-emerald-700'
-                                        }`}
-                                      >
-                                        {item.requiresPrescription
-                                          ? 'Prescription (Rx)'
-                                          : 'Over-the-Counter (OTC)'}
-                                      </div>
-                                    </div>
+                          return (
+                            <div key={item.id} className="p-4 space-y-3">
+                              <div className="flex items-start gap-3">
+                                <label
+                                  className="w-12 h-12 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer hover:border-emerald-600"
+                                  title={
+                                    item.imageUrl
+                                      ? 'Tap to replace photo'
+                                      : 'Tap to upload photo'
+                                  }
+                                >
+                                  {item.imageUrl ? (
+                                    <img
+                                      src={item.imageUrl}
+                                      alt={item.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <Pill className="w-4 h-4 text-slate-400" />
+                                  )}
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    disabled={isBusy}
+                                    onChange={(e) => handleInlineImageUpload(item, e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-semibold text-sm text-slate-900">
+                                    {item.name}
                                   </div>
-                                </td>
-
-                                <td className="py-3 px-4">
-                                  <div className="font-medium text-slate-900">
-                                    {item.manufacturer}
+                                  <div className="text-xs text-slate-500 mt-0.5 truncate">
+                                    {item.genericName} · {item.category}
                                   </div>
                                   <div className="font-mono text-xs text-slate-500 mt-0.5">
-                                    {item.sku} · {item.batchNumber}
+                                    {item.sku} · {item.batchNumber} · {item.storageLocation}
                                   </div>
-                                  <div className="text-xs text-slate-500">
-                                    {item.storageLocation}
-                                  </div>
-                                </td>
+                                </div>
+                              </div>
 
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  <div className="font-mono font-semibold text-slate-900 tabular-nums">
+                              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+                                <div>
+                                  <div className="text-slate-500">Stock / Min</div>
+                                  <div className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
                                     {item.stockQty} / {item.reorderLevel}
                                   </div>
                                   <div
-                                    className={`text-xs font-medium mt-0.5 ${
+                                    className={`font-medium ${
                                       stockState.tone === 'critical'
                                         ? 'text-red-600'
                                         : stockState.tone === 'warning'
@@ -1090,37 +1076,29 @@ export const DashboardWorkspace: React.FC = () => {
                                   >
                                     {stockState.label}
                                   </div>
-                                </td>
+                                </div>
 
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  {isAdmin && item.costPriceCents !== undefined ? (
-                                    <>
-                                      <div className="font-mono tabular-nums text-slate-900">
-                                        <span className="text-slate-500">
-                                          {formatCurrency(costCents)}
-                                        </span>{' '}
-                                        /{' '}
-                                        <span className="font-semibold text-emerald-700 underline decoration-dotted underline-offset-4">
-                                          {formatCurrency(item.unitPriceCents)}
-                                        </span>
-                                      </div>
-                                      <div className="text-xs font-medium text-emerald-700 mt-0.5 font-mono tabular-nums">
-                                        {marginPct}% margin
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <div className="font-mono font-semibold text-slate-900 tabular-nums">
-                                      {formatCurrency(item.unitPriceCents)}
+                                <div>
+                                  <div className="text-slate-500">
+                                    {isAdmin ? 'Cost / Retail' : 'Retail'}
+                                  </div>
+                                  <div className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5">
+                                    {formatCurrency(item.unitPriceCents)}
+                                  </div>
+                                  {isAdmin && (
+                                    <div className="text-slate-500 font-mono tabular-nums">
+                                      {formatCurrency(costCents)} · {marginPct}%
                                     </div>
                                   )}
-                                </td>
+                                </div>
 
-                                <td className="py-3 px-4 whitespace-nowrap">
-                                  <div className="font-mono text-xs font-medium text-slate-900 tabular-nums">
+                                <div>
+                                  <div className="text-slate-500">Expiration</div>
+                                  <div className="font-mono text-slate-900 tabular-nums mt-0.5">
                                     {item.expiryDate}
                                   </div>
                                   <div
-                                    className={`text-xs font-medium mt-0.5 ${
+                                    className={`font-medium ${
                                       expState.tone === 'critical'
                                         ? 'text-red-600'
                                         : expState.tone === 'warning'
@@ -1129,70 +1107,269 @@ export const DashboardWorkspace: React.FC = () => {
                                     }`}
                                   >
                                     {expState.daysLeft >= 0
-                                      ? `${expState.daysLeft}d remaining`
-                                      : `${Math.abs(expState.daysLeft)}d expired`}
+                                      ? `${expState.daysLeft}d left`
+                                      : `${Math.abs(expState.daysLeft)}d exp`}
                                   </div>
-                                </td>
+                                </div>
+                              </div>
 
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  <div className="inline-flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleInlineQuickStock(item, 'restock', 25)}
+                                  className="min-h-[38px] px-3 text-xs font-mono font-medium text-emerald-700 border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 rounded-lg disabled:opacity-40"
+                                >
+                                  + 25
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickModalItem(item)}
+                                  className="min-h-[38px] px-3 text-xs font-medium text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg flex-1"
+                                >
+                                  Adjust / Photo
+                                </button>
+                                {isAdmin && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditModalItem(item)}
+                                      className="min-h-[38px] px-3 text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50"
+                                      title="Edit medication"
+                                    >
+                                      <Edit3 className="w-4 h-4" />
+                                    </button>
                                     <button
                                       type="button"
                                       disabled={isBusy}
-                                      onClick={() => handleInlineQuickStock(item, 'restock', 25)}
-                                      className="py-1 px-2.5 text-xs font-mono font-medium text-emerald-700 border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 rounded-md disabled:opacity-40"
-                                      title="Put +25 units on stock"
+                                      onClick={() => handleDeleteMedication(item)}
+                                      className="min-h-[38px] px-3 text-slate-500 border border-slate-300 rounded-lg hover:text-red-600 hover:bg-red-50"
+                                      title="Delete medication"
                                     >
-                                      + 25
+                                      <Trash2 className="w-4 h-4" />
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setQuickModalItem(item)}
-                                      className="py-1 px-2 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md"
-                                    >
-                                      Adjust
-                                    </button>
-                                    {isAdmin && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => setActiveSection('pricing')}
-                                          className="p-1.5 text-slate-500 hover:text-emerald-700 rounded-md hover:bg-slate-100"
-                                          title="Manage retail price"
-                                        >
-                                          <Tag className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditModalItem(item)}
-                                          className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"
-                                          title="Edit medication"
-                                        >
-                                          <Edit3 className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Tablet & Desktop High-Density Table (>= md) */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
+                              <th className="py-3.5 px-4">Medication &amp; Classification</th>
+                              <th className="py-3.5 px-4">Manufacturer / Batch / Shelf</th>
+                              <th className="py-3.5 px-4 text-right">Stock / Min</th>
+                              <th className="py-3.5 px-4 text-right">
+                                {isAdmin ? 'Cost / Retail' : 'Retail Price'}
+                              </th>
+                              <th className="py-3.5 px-4">Expiration</th>
+                              <th className="py-3.5 px-4 text-right">
+                                {isAdmin ? 'Admin Actions' : 'Quick Actions'}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 text-sm">
+                            {items.map((item) => {
+                              const stockState = getStockStatus(item.stockQty, item.reorderLevel);
+                              const expState = getExpiryStatus(item.expiryDate);
+                              const isBusy = busyItemId === item.id;
+                              const costCents = item.costPriceCents ?? 0;
+                              const marginPct =
+                                item.unitPriceCents > 0 && isAdmin
+                                  ? Math.round(
+                                      ((item.unitPriceCents - costCents) / item.unitPriceCents) *
+                                        100
+                                    )
+                                  : 0;
+
+                              return (
+                                <tr key={item.id} className="hover:bg-slate-50/70">
+                                  <td className="py-3 px-4">
+                                    <div className="flex items-start gap-3.5">
+                                      <label
+                                        className="w-11 h-11 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer hover:border-emerald-600 transition-colors"
+                                        title={
+                                          item.imageUrl
+                                            ? 'Click to replace photo'
+                                            : 'Click to upload product photo'
+                                        }
+                                      >
+                                        {item.imageUrl ? (
+                                          <img
+                                            src={item.imageUrl}
+                                            alt={item.name}
+                                            referrerPolicy="no-referrer"
+                                            className="w-full h-full object-cover"
+                                          />
+                                        ) : (
+                                          <Pill className="w-4 h-4 text-slate-400" />
+                                        )}
+                                        <input
+                                          type="file"
+                                          accept="image/png,image/jpeg,image/webp"
                                           disabled={isBusy}
-                                          onClick={() => handleDeleteMedication(item)}
-                                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-md hover:bg-red-50"
-                                          title="Delete medication"
+                                          onChange={(e) => handleInlineImageUpload(item, e)}
+                                          className="sr-only"
+                                        />
+                                      </label>
+                                      <div className="min-w-0">
+                                        <div className="font-semibold text-slate-900">
+                                          {item.name}
+                                        </div>
+                                        <div className="text-xs text-slate-500 mt-0.5">
+                                          {item.genericName} · {item.dosageForm} · {item.category}
+                                        </div>
+                                        <div
+                                          className={`text-xs font-medium mt-0.5 ${
+                                            item.requiresPrescription
+                                              ? 'text-slate-700'
+                                              : 'text-emerald-700'
+                                          }`}
                                         >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
+                                          {item.requiresPrescription
+                                            ? 'Prescription (Rx)'
+                                            : 'Over-the-Counter (OTC)'}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+
+                                  <td className="py-3 px-4">
+                                    <div className="font-medium text-slate-900">
+                                      {item.manufacturer}
+                                    </div>
+                                    <div className="font-mono text-xs text-slate-500 mt-0.5">
+                                      {item.sku} · {item.batchNumber}
+                                    </div>
+                                    <div className="text-xs text-slate-500">
+                                      {item.storageLocation}
+                                    </div>
+                                  </td>
+
+                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                    <div className="font-mono font-semibold text-slate-900 tabular-nums">
+                                      {item.stockQty} / {item.reorderLevel}
+                                    </div>
+                                    <div
+                                      className={`text-xs font-medium mt-0.5 ${
+                                        stockState.tone === 'critical'
+                                          ? 'text-red-600'
+                                          : stockState.tone === 'warning'
+                                          ? 'text-amber-700'
+                                          : 'text-slate-600'
+                                      }`}
+                                    >
+                                      {stockState.label}
+                                    </div>
+                                  </td>
+
+                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                    {isAdmin && item.costPriceCents !== undefined ? (
+                                      <>
+                                        <div className="font-mono tabular-nums text-slate-900">
+                                          <span className="text-slate-500">
+                                            {formatCurrency(costCents)}
+                                          </span>{' '}
+                                          /{' '}
+                                          <span className="font-semibold text-emerald-700 underline decoration-dotted underline-offset-4">
+                                            {formatCurrency(item.unitPriceCents)}
+                                          </span>
+                                        </div>
+                                        <div className="text-xs font-medium text-emerald-700 mt-0.5 font-mono tabular-nums">
+                                          {marginPct}% margin
+                                        </div>
                                       </>
+                                    ) : (
+                                      <div className="font-mono font-semibold text-slate-900 tabular-nums">
+                                        {formatCurrency(item.unitPriceCents)}
+                                      </div>
                                     )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                                  </td>
+
+                                  <td className="py-3 px-4 whitespace-nowrap">
+                                    <div className="font-mono text-xs font-medium text-slate-900 tabular-nums">
+                                      {item.expiryDate}
+                                    </div>
+                                    <div
+                                      className={`text-xs font-medium mt-0.5 ${
+                                        expState.tone === 'critical'
+                                          ? 'text-red-600'
+                                          : expState.tone === 'warning'
+                                          ? 'text-amber-700'
+                                          : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      {expState.daysLeft >= 0
+                                        ? `${expState.daysLeft}d remaining`
+                                        : `${Math.abs(expState.daysLeft)}d expired`}
+                                    </div>
+                                  </td>
+
+                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleInlineQuickStock(item, 'restock', 25)}
+                                        className="py-1 px-2.5 text-xs font-mono font-medium text-emerald-700 border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 rounded-md disabled:opacity-40"
+                                        title="Put +25 units on stock"
+                                      >
+                                        + 25
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setQuickModalItem(item)}
+                                        className="py-1 px-2 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md"
+                                      >
+                                        Adjust
+                                      </button>
+                                      {isAdmin && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => setActiveSection('pricing')}
+                                            className="p-1.5 text-slate-500 hover:text-emerald-700 rounded-md hover:bg-slate-100"
+                                            title="Manage retail price"
+                                          >
+                                            <Tag className="w-3.5 h-3.5" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditModalItem(item)}
+                                            className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"
+                                            title="Edit medication"
+                                          >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() => handleDeleteMedication(item)}
+                                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-md hover:bg-red-50"
+                                            title="Delete medication"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
 
                   {/* Pagination Footer */}
-                  <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                  <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
                     <div className="font-mono tabular-nums">
                       Page {pagination.page} of {pagination.totalPages} ({formatNumber(pagination.total)} items)
                     </div>
@@ -1201,7 +1378,7 @@ export const DashboardWorkspace: React.FC = () => {
                         type="button"
                         disabled={page <= 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40 inline-flex items-center gap-1"
+                        className="py-1.5 px-3 min-h-[36px] bg-white border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40 inline-flex items-center gap-1"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                         <span>Prev</span>
@@ -1210,7 +1387,7 @@ export const DashboardWorkspace: React.FC = () => {
                         type="button"
                         disabled={page >= pagination.totalPages}
                         onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                        className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40 inline-flex items-center gap-1"
+                        className="py-1.5 px-3 min-h-[36px] bg-white border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40 inline-flex items-center gap-1"
                       >
                         <span>Next</span>
                         <ChevronRight className="w-3.5 h-3.5" />

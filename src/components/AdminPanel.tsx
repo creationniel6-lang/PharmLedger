@@ -99,7 +99,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
         <button
           type="button"
           onClick={onAddMedication}
-          className="py-2 px-4 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap shrink-0"
+          className="py-2 px-4 min-h-[38px] text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           Register New Medication
         </button>
@@ -119,7 +119,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
       )}
 
       {/* Financial Valuation Strip (Admin-Only Cost Visibility) */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">Inventory Retail Value</div>
           <div className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
@@ -157,9 +157,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Staff Roster Table */}
+        {/* Staff Roster Table / Cards */}
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-teal-700" />
               <h3 className="font-display text-base font-semibold text-slate-900">
@@ -177,78 +177,133 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ summary, onAddMedication
               <div className="h-10 bg-slate-100 rounded animate-pulse" />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                    <th className="py-3 px-4">Staff Member</th>
-                    <th className="py-3 px-4">Access Role</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Last Login</th>
-                    <th className="py-3 px-4 text-right">Controls</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
-                  {staffList.map((member) => {
-                    const isSelf = member.id === currentUser?.id;
-                    return (
-                      <tr key={member.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900">
+            <>
+              <div className="md:hidden divide-y divide-slate-200">
+                {staffList.map((member) => {
+                  const isSelf = member.id === currentUser?.id;
+                  return (
+                    <div key={member.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900 truncate">
                             {member.fullName} {isSelf && '(You)'}
                           </div>
-                          <div className="text-xs text-slate-500">{member.email}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <select
-                            disabled={isSelf}
-                            value={member.role}
-                            onChange={(e) =>
-                              handleUpdateUser(member.id, {
-                                role: e.target.value as UserRole,
-                              })
-                            }
-                            className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-md bg-white disabled:bg-slate-100"
-                          >
-                            <option value="admin">Admin</option>
-                            <option value="seller">Seller</option>
-                          </select>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`text-xs font-medium ${
-                              member.isActive ? 'text-emerald-700' : 'text-red-600'
-                            }`}
-                          >
-                            {member.isActive ? 'Active' : 'Suspended'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
-                          {member.lastLoginAt ? formatDateTime(member.lastLoginAt) : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            disabled={isSelf}
-                            onClick={() =>
-                              handleUpdateUser(member.id, { isActive: !member.isActive })
-                            }
-                            className="py-1 px-2.5 text-xs font-medium border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40"
-                          >
-                            {member.isActive ? 'Suspend' : 'Activate'}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          <div className="text-xs text-slate-500 truncate">{member.email}</div>
+                        </div>
+                        <span
+                          className={`text-xs font-medium shrink-0 ${
+                            member.isActive ? 'text-emerald-700' : 'text-red-600'
+                          }`}
+                        >
+                          {member.isActive ? 'Active' : 'Suspended'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Last Login: {member.lastLoginAt ? formatDateTime(member.lastLoginAt) : '—'}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          disabled={isSelf}
+                          value={member.role}
+                          onChange={(e) =>
+                            handleUpdateUser(member.id, {
+                              role: e.target.value as UserRole,
+                            })
+                          }
+                          className="flex-1 min-h-[38px] px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="seller">Seller</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() =>
+                            handleUpdateUser(member.id, { isActive: !member.isActive })
+                          }
+                          className="min-h-[38px] py-1.5 px-3 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40"
+                        >
+                          {member.isActive ? 'Suspend' : 'Activate'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                      <th className="py-3 px-4">Staff Member</th>
+                      <th className="py-3 px-4">Access Role</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Last Login</th>
+                      <th className="py-3 px-4 text-right">Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-sm">
+                    {staffList.map((member) => {
+                      const isSelf = member.id === currentUser?.id;
+                      return (
+                        <tr key={member.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-slate-900">
+                              {member.fullName} {isSelf && '(You)'}
+                            </div>
+                            <div className="text-xs text-slate-500">{member.email}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <select
+                              disabled={isSelf}
+                              value={member.role}
+                              onChange={(e) =>
+                                handleUpdateUser(member.id, {
+                                  role: e.target.value as UserRole,
+                                })
+                              }
+                              className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-md bg-white disabled:bg-slate-100"
+                            >
+                              <option value="admin">Admin</option>
+                              <option value="seller">Seller</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`text-xs font-medium ${
+                                member.isActive ? 'text-emerald-700' : 'text-red-600'
+                              }`}
+                            >
+                              {member.isActive ? 'Active' : 'Suspended'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
+                            {member.lastLoginAt ? formatDateTime(member.lastLoginAt) : '—'}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              disabled={isSelf}
+                              onClick={() =>
+                                handleUpdateUser(member.id, { isActive: !member.isActive })
+                              }
+                              className="py-1 px-2.5 text-xs font-medium border border-slate-300 rounded-md hover:bg-slate-100 disabled:opacity-40"
+                            >
+                              {member.isActive ? 'Suspend' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
 
         {/* Create Staff Account Form */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3 mb-4">
             <UserPlus className="w-4 h-4 text-teal-700" />
             <h3 className="font-display text-base font-semibold text-slate-900">

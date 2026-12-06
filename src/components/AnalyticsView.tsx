@@ -91,9 +91,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex items-start sm:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-xl font-semibold text-slate-900">
             Inventory &amp; Dispensing Analytics
           </h2>
@@ -107,21 +107,23 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
         <button
           type="button"
           onClick={loadAnalytics}
-          className="p-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-slate-600"
+          className="p-2 min-h-[36px] min-w-[36px] border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-slate-600 shrink-0 inline-flex items-center justify-center"
           title="Refresh analytics"
         >
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
         {/* Category Stock & Valuation Chart */}
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-5">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-2 mb-5">
             <h3 className="font-display text-base font-semibold text-slate-900">
               Stock Valuation by Therapeutic Category
             </h3>
-            <span className="text-xs text-slate-500">12 Categories</span>
+            <span className="text-xs text-slate-500 shrink-0">
+              {data.categoryBreakdown.length} Categories
+            </span>
           </div>
 
           <div className="space-y-3.5">
@@ -132,9 +134,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
               );
               return (
                 <div key={cat.category} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
                     <span className="font-medium text-slate-800">{cat.category}</span>
-                    <div className="font-mono text-slate-600 tabular-nums space-x-3">
+                    <div className="font-mono text-slate-600 tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                       <span>{formatNumber(cat.totalUnits)} units</span>
                       <span className="font-semibold text-slate-900">
                         {formatCurrency(cat.retailValueCents)}
@@ -159,8 +161,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
         </div>
 
         {/* Expiration Horizon & Top Dispensed */}
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
+        <div className="space-y-5 sm:space-y-6">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
             <h3 className="font-display text-base font-semibold text-slate-900 mb-4">
               Batch Expiration Horizon
             </h3>
@@ -184,13 +186,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
               {expirySeries.map((seg) => (
                 <div
                   key={seg.label}
-                  className="flex items-center justify-between text-sm border-b border-slate-100 pb-2 last:border-none last:pb-0"
+                  className="flex items-center justify-between gap-2 text-sm border-b border-slate-100 pb-2 last:border-none last:pb-0"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-sm ${seg.color}`} />
-                    <span className="text-slate-700">{seg.label}</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${seg.color}`} />
+                    <span className="text-slate-700 truncate">{seg.label}</span>
                   </div>
-                  <span className={`font-mono font-semibold tabular-nums ${seg.textColor}`}>
+                  <span className={`font-mono font-semibold tabular-nums shrink-0 ${seg.textColor}`}>
                     {seg.count}
                   </span>
                 </div>
@@ -198,7 +200,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
             <h3 className="font-display text-base font-semibold text-slate-900 mb-4">
               Top Dispensed Medications
             </h3>
@@ -233,12 +235,45 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ effectiveRole }) =
 
       {/* Recent Audit Trail */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200">
           <h3 className="font-display text-base font-semibold text-slate-900">
             Recent Inventory Audit Trail
           </h3>
         </div>
-        <div className="overflow-x-auto">
+
+        <div className="md:hidden divide-y divide-slate-200">
+          {data.recentMovements.slice(0, 15).map((m) => (
+            <div key={m.id} className="p-4 space-y-1.5 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm text-slate-900 truncate">
+                    {m.medicationName}
+                  </div>
+                  <div className="font-mono text-slate-500">
+                    {m.referenceCode} · {m.sku}
+                  </div>
+                </div>
+                <span
+                  className={`font-mono text-sm font-semibold tabular-nums shrink-0 ${
+                    m.quantityDelta > 0 ? 'text-emerald-700' : 'text-slate-900'
+                  }`}
+                >
+                  {m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-500 pt-1">
+                <span className="capitalize">
+                  {m.actionType.replace('_', ' ')} · Bal: {m.newQty}
+                </span>
+                <span>
+                  {m.userName} · {formatDateTime(m.occurredAt)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">

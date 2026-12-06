@@ -92,9 +92,9 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Screen Toolbar (hidden when printing) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
         <div>
           <h2 className="font-display text-xl font-semibold text-slate-900">
             Monthly Inventory Activity Report
@@ -104,9 +104,9 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-1.5">
-            <Calendar className="w-4 h-4 text-slate-500" />
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-1.5 min-h-[38px]">
+            <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
             <input
               type="month"
               value={selectedMonth}
@@ -119,7 +119,7 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
             type="button"
             disabled={!report}
             onClick={handleDownloadCsv}
-            className="py-2 px-3.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+            className="py-2 px-3.5 min-h-[38px] text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             <span>Export CSV</span>
@@ -129,7 +129,7 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
             type="button"
             disabled={!report}
             onClick={handlePrint}
-            className="py-2 px-4 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+            className="py-2 px-4 min-h-[38px] text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
           >
             <Printer className="w-4 h-4" />
             <span>Print Report</span>
@@ -144,20 +144,20 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
       )}
 
       {loading || !report ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-4">
           <div className="h-6 bg-slate-100 rounded w-1/3 animate-pulse" />
           <div className="h-24 bg-slate-100 rounded animate-pulse" />
           <div className="h-48 bg-slate-100 rounded animate-pulse" />
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-8 print:border-none print:p-0 print:rounded-none">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 print:border-none print:p-0 print:rounded-none">
           {/* Printable Report Header */}
           <div className="border-b border-slate-300 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <div className="text-xs font-medium text-teal-700 uppercase tracking-wider">
                 PharmLedger · Official Inventory Audit Statement
               </div>
-              <h1 className="font-display text-2xl font-bold text-slate-900 mt-1">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-1">
                 Monthly Activity Report — {report.monthLabel}
               </h1>
             </div>
@@ -172,36 +172,36 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
           </div>
 
           {/* Summary KPI Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-5 gap-3 sm:gap-4">
             <div className="border border-slate-200 rounded-lg p-3.5">
               <div className="text-xs text-slate-500">Total Logged Events</div>
-              <div className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
+              <div className="font-mono text-lg sm:text-xl font-semibold text-slate-900 tabular-nums mt-1">
                 {formatNumber(report.totals.totalMovements)}
               </div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3.5">
               <div className="text-xs text-slate-500">Units Restocked</div>
-              <div className="font-mono text-xl font-semibold text-emerald-700 tabular-nums mt-1">
+              <div className="font-mono text-lg sm:text-xl font-semibold text-emerald-700 tabular-nums mt-1">
                 +{formatNumber(report.totals.unitsRestocked)}
               </div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3.5">
               <div className="text-xs text-slate-500">Units Dispensed</div>
-              <div className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
+              <div className="font-mono text-lg sm:text-xl font-semibold text-slate-900 tabular-nums mt-1">
                 -{formatNumber(report.totals.unitsDispensed)}
               </div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3.5">
               <div className="text-xs text-slate-500">Dispensed Revenue</div>
-              <div className="font-mono text-xl font-semibold text-teal-700 tabular-nums mt-1">
+              <div className="font-mono text-lg sm:text-xl font-semibold text-teal-700 tabular-nums mt-1">
                 {formatCurrency(report.totals.dispensedRevenueCents)}
               </div>
             </div>
-            <div className="border border-slate-200 rounded-lg p-3.5">
+            <div className="col-span-2 sm:col-span-1 border border-slate-200 rounded-lg p-3.5">
               <div className="text-xs text-slate-500">
                 {isAdmin ? 'Restock Cost' : 'Expired Write-offs'}
               </div>
-              <div className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
+              <div className="font-mono text-lg sm:text-xl font-semibold text-slate-900 tabular-nums mt-1">
                 {isAdmin
                   ? formatCurrency(report.totals.restockCostCents)
                   : `${formatNumber(report.totals.unitsWrittenOff)}u`}
@@ -229,7 +229,9 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
                   <tbody className="divide-y divide-slate-200">
                     {report.categorySummary.map((c) => (
                       <tr key={c.category}>
-                        <td className="py-2 px-3 font-medium text-slate-900">{c.category}</td>
+                        <td className="py-2 px-3 font-medium text-slate-900 whitespace-nowrap">
+                          {c.category}
+                        </td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums">
                           {c.movements}
                         </td>
@@ -239,7 +241,7 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
                         <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
                           -{c.dispensed}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono tabular-nums font-medium">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-medium whitespace-nowrap">
                           {formatCurrency(c.valueCents)}
                         </td>
                       </tr>
@@ -307,12 +309,12 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
                         <td className="py-2 px-3 text-right font-mono tabular-nums font-medium text-slate-900">
                           {m.newQty}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                           {m.totalValueCents !== undefined
                             ? formatCurrency(m.totalValueCents)
                             : 'Restricted'}
                         </td>
-                        <td className="py-2 px-3 text-slate-600">{m.userName}</td>
+                        <td className="py-2 px-3 text-slate-600 whitespace-nowrap">{m.userName}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -322,7 +324,7 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({ effectiveR
           </div>
 
           {/* Print Sign-Off Block */}
-          <div className="pt-8 mt-8 border-t border-slate-300 grid grid-cols-2 gap-10">
+          <div className="pt-8 mt-8 border-t border-slate-300 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-8 sm:gap-10">
             <div>
               <div className="h-10 border-b border-slate-400" />
               <div className="mt-1.5 text-xs text-slate-600">

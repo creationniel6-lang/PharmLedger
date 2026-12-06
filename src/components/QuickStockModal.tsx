@@ -120,11 +120,11 @@ export const QuickStockModal: React.FC<QuickStockModalProps> = ({
   ].filter((opt) => !opt.adminOnly || isAdmin);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4">
       <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-slate-500 font-mono">
+        <div className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5 border-b border-slate-200">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-mono">
               <span>{item.sku}</span>
               <span aria-hidden="true">·</span>
               <span>{item.category}</span>
@@ -141,14 +141,14 @@ export const QuickStockModal: React.FC<QuickStockModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100"
+            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 shrink-0"
             aria-label="Close quick update modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-6">
           {/* Current Stock & Image Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 items-start">
             <div className="sm:col-span-1">
