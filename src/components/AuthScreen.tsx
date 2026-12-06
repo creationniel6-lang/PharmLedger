@@ -3,7 +3,7 @@ import { Lock, Mail, User, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 
 export const AuthScreen: React.FC = () => {
-  const { signInWithGoogle, loginWithEmail, signUpWithEmail, authError } = useAuth();
+  const { signInWithGoogle, loginWithEmail, signUpWithEmail, authError, clearAuthError } = useAuth();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -14,6 +14,7 @@ export const AuthScreen: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    clearAuthError();
     setSubmitting(true);
     try {
       if (mode === 'login') {
@@ -30,6 +31,7 @@ export const AuthScreen: React.FC = () => {
 
   const handleGoogleSignIn = async () => {
     setLocalError(null);
+    clearAuthError();
     setSubmitting(true);
     try {
       await signInWithGoogle();
@@ -125,6 +127,7 @@ export const AuthScreen: React.FC = () => {
               onClick={() => {
                 setMode('login');
                 setLocalError(null);
+                clearAuthError();
               }}
               className={`py-2 px-3 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 mode === 'login'
@@ -139,6 +142,7 @@ export const AuthScreen: React.FC = () => {
               onClick={() => {
                 setMode('signup');
                 setLocalError(null);
+                clearAuthError();
               }}
               className={`py-2 px-3 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 mode === 'signup'

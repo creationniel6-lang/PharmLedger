@@ -73,23 +73,41 @@ async function syncUserFromIdentity(uid: string, email: string, fullName: string
         role: assignedRole,
         isActive: true,
       })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: { lastLoginAt: new Date() },
-      })
+      .onConflictDoNothing()
       .returning();
 
+    if (inserted.length > 0) {
+      return {
+        id: inserted[0].id,
+        uid: inserted[0].uid,
+        email: inserted[0].email,
+        fullName: inserted[0].fullName,
+        role: (inserted[0].role === 'admin' ? 'admin' : 'seller') as UserRole,
+        isActive: inserted[0].isActive,
+      };
+    }
+
+    // Concurrent request inserted first; fetch existing row by uid or email
+    const fallbackByUid = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
+    const fallbackRow =
+      fallbackByUid[0] ||
+      (await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1))[0];
+
+    if (!fallbackRow) {
+      throw new Error('User record unavailable after concurrent sync.');
+    }
+
     return {
-      id: inserted[0].id,
-      uid: inserted[0].uid,
-      email: inserted[0].email,
-      fullName: inserted[0].fullName,
-      role: (inserted[0].role === 'admin' ? 'admin' : 'seller') as UserRole,
-      isActive: inserted[0].isActive,
+      id: fallbackRow.id,
+      uid: fallbackRow.uid,
+      email: fallbackRow.email,
+      fullName: fallbackRow.fullName,
+      role: (fallbackRow.role === 'admin' ? 'admin' : 'seller') as UserRole,
+      isActive: fallbackRow.isActive,
     };
   } catch (error) {
     console.error('Failed to sync user identity:', error);
-    throw new Error('Authentication synchronization failed.', { cause: error });
+    throw new Error('Database synchronization failed.', { cause: error });
   }
 }
 
@@ -110,13 +128,13 @@ export const requireAuth = async (
     return;
   }
 
-  try {
-    if (token.startsWith('pl.')) {
-      const sessionPayload = verifySessionToken(token);
-      if (!sessionPayload) {
-        res.status(401).json({ error: 'Unauthorized: Invalid or expired session token' });
-        return;
-      }
+  if (token.startsWith('pl.')) {
+    const sessionPayload = verifySessionToken(token);
+    if (!sessionPayload) {
+      res.status(401).json({ error: 'Unauthorized: Invalid or expired session token', code: 'TOKEN_EXPIRED' });
+      return;
+    }
+    try {
       const rows = await db
         .select()
         .from(users)
@@ -141,14 +159,40 @@ export const requireAuth = async (
       };
       next();
       return;
-    }
-
-    const decoded = await adminAuth.verifyIdToken(token);
-    const email = decoded.email;
-    if (!email) {
-      res.status(401).json({ error: 'Unauthorized: Email claim missing from token' });
+    } catch (dbErr) {
+      console.error('Database lookup failed during session auth:', dbErr);
+      res.status(503).json({ error: 'Database is waking up. Please try again in a moment.', code: 'DB_UNAVAILABLE' });
       return;
     }
+  }
+
+  let decoded;
+  try {
+    decoded = await adminAuth.verifyIdToken(token);
+  } catch (error: unknown) {
+    const errObj = error as { code?: string; message?: string };
+    console.error('Firebase token verification failed:', errObj?.code, errObj?.message);
+    if (errObj?.code === 'auth/id-token-expired') {
+      res.status(401).json({
+        error: 'Session expired. Please sign in again.',
+        code: 'TOKEN_EXPIRED',
+      });
+      return;
+    }
+    res.status(401).json({
+      error: 'Unauthorized: Invalid authentication credentials',
+      code: errObj?.code || 'INVALID_TOKEN',
+    });
+    return;
+  }
+
+  const email = decoded.email;
+  if (!email) {
+    res.status(401).json({ error: 'Unauthorized: Email claim missing from token' });
+    return;
+  }
+
+  try {
     const user = await syncUserFromIdentity(
       decoded.uid,
       email,
@@ -160,9 +204,12 @@ export const requireAuth = async (
     }
     req.authUser = user;
     next();
-  } catch (error) {
-    console.error('Authentication check failed:', error);
-    res.status(401).json({ error: 'Unauthorized: Invalid authentication credentials' });
+  } catch (dbErr) {
+    console.error('User identity sync failed:', dbErr);
+    res.status(503).json({
+      error: 'Database is waking up. Please try again in a moment.',
+      code: 'DB_UNAVAILABLE',
+    });
   }
 };
 

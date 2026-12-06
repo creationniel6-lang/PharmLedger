@@ -1,5 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut as firebaseSignOut } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import type { UserProfile } from '../types/pharmacy';
 
@@ -7,6 +12,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   authError: string | null;
+  clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
@@ -16,6 +22,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,25 +32,96 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Store token strictly in memory (never in localStorage or sessionStorage)
   const tokenRef = useRef<string | null>(null);
   const authModeRef = useRef<'firebase' | 'session' | null>(null);
+  const inflightFbSyncRef = useRef<Promise<UserProfile> | null>(null);
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
+  const verifyFirebaseUserWithServer = useCallback(
+    async (fbUser: FirebaseUser, initialForceRefresh = false): Promise<UserProfile> => {
+      if (inflightFbSyncRef.current) {
+        return inflightFbSyncRef.current;
+      }
+
+      const task = (async () => {
+        let forceRefresh = initialForceRefresh;
+        let lastError = 'Authentication failed.';
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const idToken = await fbUser.getIdToken(forceRefresh);
+          tokenRef.current = idToken;
+          authModeRef.current = 'firebase';
+
+          const res = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          const data = await res.json().catch(() => ({}));
+
+          if (res.ok && data?.user) {
+            return data.user as UserProfile;
+          }
+
+          lastError = data?.error || `Authentication failed (${res.status})`;
+
+          if (res.status === 401 && !forceRefresh) {
+            forceRefresh = true;
+            continue;
+          }
+
+          if (res.status === 503 && attempt < 2) {
+            await sleep(1200);
+            continue;
+          }
+
+          throw new Error(lastError);
+        }
+
+        throw new Error(lastError);
+      })();
+
+      inflightFbSyncRef.current = task;
+      try {
+        return await task;
+      } finally {
+        inflightFbSyncRef.current = null;
+      }
+    },
+    []
+  );
 
   const apiFetch = useCallback(async <T,>(url: string, options: RequestInit = {}): Promise<T> => {
-    let token = tokenRef.current;
-    if (authModeRef.current === 'firebase' && auth.currentUser) {
-      token = await auth.currentUser.getIdToken();
-      tokenRef.current = token;
+    const executeRequest = async (forceRefresh: boolean) => {
+      let token = tokenRef.current;
+      if (authModeRef.current === 'firebase' && auth.currentUser) {
+        token = await auth.currentUser.getIdToken(forceRefresh);
+        tokenRef.current = token;
+      }
+
+      const headers = new Headers(options.headers || {});
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      if (options.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+
+      return fetch(url, { ...options, headers });
+    };
+
+    let res = await executeRequest(false);
+    if (res.status === 401 && authModeRef.current === 'firebase' && auth.currentUser) {
+      res = await executeRequest(true);
     }
 
-    const headers = new Headers(options.headers || {});
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-    if (options.body && !headers.has('Content-Type')) {
-      headers.set('Content-Type', 'application/json');
-    }
-
-    const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401 && authModeRef.current === 'session') {
+        tokenRef.current = null;
+        authModeRef.current = null;
+        setUser(null);
+        setAuthError('Session expired. Please sign in again.');
+      }
       throw new Error(data?.error || `Request failed (${res.status})`);
     }
     return data as T;
@@ -52,23 +131,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         try {
-          const idToken = await fbUser.getIdToken();
-          tokenRef.current = idToken;
-          authModeRef.current = 'firebase';
-          const res = await fetch('/api/auth/me', {
-            headers: { Authorization: `Bearer ${idToken}` },
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data?.error || 'Unable to verify account.');
-          }
-          setUser(data.user);
+          const verifiedUser = await verifyFirebaseUserWithServer(fbUser, false);
+          setUser(verifiedUser);
           setAuthError(null);
         } catch (err) {
           tokenRef.current = null;
           authModeRef.current = null;
           setUser(null);
-          setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+          await firebaseSignOut(auth).catch(() => {});
+          setAuthError(
+            err instanceof Error
+              ? err.message
+              : 'Session could not be verified. Please sign in again.'
+          );
         } finally {
           setLoading(false);
         }
@@ -82,32 +157,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [verifyFirebaseUserWithServer]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
-    setLoading(true);
     try {
       const cred = await signInWithPopup(auth, googleAuthProvider);
-      const idToken = await cred.user.getIdToken();
-      tokenRef.current = idToken;
-      authModeRef.current = 'firebase';
-      const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Google sign-in failed.');
-      }
-      setUser(data.user);
+      const verifiedUser = await verifyFirebaseUserWithServer(cred.user, true);
+      setUser(verifiedUser);
+      setAuthError(null);
     } catch (err) {
+      const fbErr = err as { code?: string; message?: string };
+      if (fbErr?.code === 'auth/popup-closed-by-user') {
+        const msg = 'Google sign-in popup was closed before completing.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
       const msg = err instanceof Error ? err.message : 'Google sign-in cancelled or failed.';
       setAuthError(msg);
       throw err;
-    } finally {
-      setLoading(false);
     }
-  }, []);
+  }, [verifyFirebaseUserWithServer]);
 
   const loginWithEmail = useCallback(async (email: string, password: string) => {
     setAuthError(null);
@@ -116,16 +186,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data?.error || 'Invalid credentials.');
     }
     tokenRef.current = data.token;
     authModeRef.current = 'session';
     // Trigger catalog initialization on login
-    await fetch('/api/auth/me', {
+    const meRes = await fetch('/api/auth/me', {
       headers: { Authorization: `Bearer ${data.token}` },
     });
+    if (!meRes.ok) {
+      const meData = await meRes.json().catch(() => ({}));
+      throw new Error(meData?.error || 'Unable to initialize workspace.');
+    }
     setUser(data.user);
   }, []);
 
@@ -137,15 +211,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fullName, email, password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || 'Unable to register account.');
       }
       tokenRef.current = data.token;
       authModeRef.current = 'session';
-      await fetch('/api/auth/me', {
+      const meRes = await fetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${data.token}` },
       });
+      if (!meRes.ok) {
+        const meData = await meRes.json().catch(() => ({}));
+        throw new Error(meData?.error || 'Unable to initialize workspace.');
+      }
       setUser(data.user);
     },
     []
@@ -168,6 +246,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         authError,
+        clearAuthError,
         signInWithGoogle,
         loginWithEmail,
         signUpWithEmail,
